@@ -1,0 +1,63 @@
+--- a/src/ui/classic/theme.h
++++ b/src/ui/classic/theme.h
+@@ -165,7 +165,9 @@
+     Option<ActionImageConfig> prev{this, "PrevPage", _("Prev Page Button")};
+     Option<ActionImageConfig> next{this, "NextPage", _("Next Page Button")};
+     Option<MarginConfig> shadowMargin{this, "ShadowMargin",
+-                                      _("Shadow Margin")};);
++                                      _("Shadow Margin")};
++    Option<int> positionOffsetY{this, "PositionOffsetY",
++                                _("Input panel vertical position offset"), 0};);
+ FCITX_CONFIGURATION(
+     MenuThemeConfig,
+     Option<Color> normalColor{this, "NormalColor", _("Normal text color"),
+--- a/src/ui/classic/xcbinputwindow.cpp
++++ b/src/ui/classic/xcbinputwindow.cpp
+@@ -56,6 +56,14 @@
+     topSW = theme.inputPanel->shadowMargin->marginTop.value();
+     bottomSW = theme.inputPanel->shadowMargin->marginBottom.value();
+
++    int positionOffsetY = theme.inputPanel->positionOffsetY.value();
++    if (positionOffsetY < 0) {
++        positionOffsetY = 0;
++    }
++    if (positionOffsetY > height()) {
++        positionOffsetY = height();
++    }
++
+     x = inputContext->cursorRect().left();
+     y = inputContext->cursorRect().top();
+     h = inputContext->cursorRect().height();
+@@ -75,6 +83,7 @@
+         }
+     }
+
++    bool aboveCursor = false;
+     if (closestScreen) {
+         int newX, newY;
+
+@@ -98,6 +107,7 @@
+             if (newY > closestScreen->bottom()) {
+                 newY = closestScreen->bottom() - actualHeight - 40;
+             } else { /* better position the window */
++                aboveCursor = true;
+                 newY = newY - actualHeight - ((h == 0) ? 40 : h);
+             }
+         }
+@@ -105,6 +115,16 @@
+         y = newY;
+     }
+
++    // Transparent space above the visible card only needs correction when
++    // the panel opens below the cursor. The upward-placement formula already
++    // accounts for the full panel height.
++    if (!aboveCursor) {
++        y -= positionOffsetY;
++        if (closestScreen && y < closestScreen->top()) {
++            y = closestScreen->top();
++        }
++    }
++
+     // exclude shadow border width
+     x -= leftSW;
+     y -= topSW;
